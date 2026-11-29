@@ -48,7 +48,7 @@ def device_groups(user, devices, locations, racks, site, location, rack):
         target = device_rack or (lineage[-1] if lineage else None)
         if group_id not in groups:
             groups[group_id] = {"label": target.name if target else "Ohne Zuordnung", "trail": trail,
-                                "url": plan_url(target) if target and target not in (location, rack) else None}
+                                "url": plan_url(target) if target else None}
         # The next visible location, then the rack, then the device itself.
         branch = next((item for item in lineage if location is None or item.level > location.level), None)
         summary = f"d{device.pk}"
@@ -110,7 +110,8 @@ def network_cables(user, ids):
         ct_id = ContentType.objects.get_for_model(model).pk
         for port in qs.only(*fields).order_by("pk"):
             key = f"{prefix}{port.pk}"
-            info = {"name": port.name, "label": port.label, "kind": kind, "device": port.device_id}
+            info = {"name": port.name, "label": port.label, "kind": kind, "device": port.device_id,
+                    "url": port.get_absolute_url()}
             if model is Interface:
                 info.update(untagged=untagged.get(port.untagged_vlan_id),
                             tagged=sorted(v.vid for v in port.visible_vlans),

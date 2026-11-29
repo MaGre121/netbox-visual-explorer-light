@@ -91,6 +91,7 @@ class ExplorerTest(TestCase):
         self.assertTrue(all(port.get("traceable") for port in graph["ports"].values()))
         for key, port in graph["ports"].items():
             model = {"i": "interface", "f": "frontport", "r": "rearport"}[key[0]]
+            self.assertEqual(port["url"], reverse(f"dcim:{model}", args=[int(key[1:])]))
             url = port["traceUrl"]
             self.assertEqual(url.split("?")[0], reverse(f"dcim:{model}_trace", args=[int(key[1:])]))
             response = self.client.get(url)
@@ -151,6 +152,7 @@ class ExplorerTest(TestCase):
                 self.assertEqual(graph["groups"][child]["url"], plan_url(chain[index + 1]))
             else:
                 self.assertFalse(graph["hasChildren"])
+                self.assertEqual(graph["groups"][f"r{self.rack.pk}"]["url"], plan_url(self.rack))
         old_link = {"site": self.site.pk, "location": self.building.pk, "rack": self.rack.pk, "mode": "paths"}
         self.assertRedirects(self.client.get(self.url, old_link), plan_url(self.rack, {"mode": "paths"}))
 

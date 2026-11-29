@@ -16,6 +16,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - uses: actions/setup-python@v5
         with:
@@ -60,4 +61,4 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" dist/*.whl \
             --verify-tag --title "Visual Explorer $GITHUB_REF_NAME" \
-            --prerelease="$PRERELEASE" --generate-notes
+            --prerelease="$PRERELEASE" --notes-from-tag

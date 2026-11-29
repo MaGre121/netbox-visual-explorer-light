@@ -25,19 +25,19 @@ export function deviceTrail(device) {
     return [...device.trail, [device.name, device.planUrl]];
 }
 
-function trailLabel(trail) {
+const href = url => url ? ' HREF="' + escape(url) + '"' : "";
+
+function trailLabel(trail, planURL) {
     const cells = trail.map(([name, url]) => {
-        const href = url ? ' HREF="' + escape(url) + '"' : "";
-        return '<TD' + href + '>' + escape(name) + '</TD>';
+        return '<TD' + (url ? href(planURL(url)) : "") + '>' + escape(name) + '</TD>';
     });
     return {html:'<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="1"><TR>' +
         cells.join('<TD> / </TD>') + '</TR></TABLE>'};
 }
 
 function card(title, subtitle, stripe, url) {
-    const href = url ? ' HREF="' + escape(url) + '"' : "";
     return {html: '<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="6"><TR>' +
-        '<TD WIDTH="5" BGCOLOR="' + stripe + '" ROWSPAN="2"></TD><TD ALIGN="LEFT"' + href + '><B>' + escape(title) +
+        '<TD WIDTH="5" BGCOLOR="' + stripe + '" ROWSPAN="2"></TD><TD ALIGN="LEFT"' + href(url) + '><B>' + escape(title) +
         '</B></TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="10" COLOR="#475a69">' +
         escape(subtitle) + '</FONT></TD></TR></TABLE>'};
 }
@@ -87,7 +87,8 @@ function portTable(port, key, details, position) {
         for (const ip of port.ips || []) rows.push(["IP", ip]);
     }
     return rows.map(([label, value], i) => '<TR><TD ALIGN="LEFT"><FONT COLOR="#536675" POINT-SIZE="9">' +
-        escape(label) + '</FONT></TD><TD ALIGN="LEFT">' + escape(value) + (i === 0 ? traceMark(port, key) : "") + '</TD></TR>').join("");
+        escape(label) + '</FONT></TD><TD ALIGN="LEFT"' + (i === 0 ? href(port.url) : "") + '>' + escape(value) +
+        '</TD><TD>' + (i === 0 ? traceMark(port, key) : "") + '</TD></TR>').join("");
 }
 
 function socketCell(socket, content) {
@@ -120,7 +121,7 @@ function panelRows(ports, local, details) {
     return html;
 }
 
-function neighborDiagram(data, devices, focus, details, graph) {
+function neighborDiagram(data, devices, focus, details, graph, planURL) {
     const nodes = new Map(), edges = [];
     function addDevice(id, side) {
         let key = "d" + id;
@@ -166,7 +167,8 @@ function neighborDiagram(data, devices, focus, details, graph) {
             target + (left || peer === start ? ":e" : ":w");
         const label = records.length > 1 ? records.length + " Kabel" : details ? records[0].name.replaceAll("\\", "\\\\") : "";
         graph.edges.push({...edge, attributes:{id:"ve-edge-" + edges.length, tailport:left ? peerPort : localPort,
-            headport:left ? localPort : peerPort, label, tooltip:label || records[0].name,
+            headport:left ? localPort : peerPort, label, ...(details && records.length === 1 ? {labelURL:records[0].url} : {}),
+            tooltip:label || records[0].name,
             color:color(records.length === 1 && records[0].color, "#627c8a"), penwidth:records.length > 1 ? 2.5 : 1.5}});
         edges.push({...edge, records});
     }
@@ -175,7 +177,8 @@ function neighborDiagram(data, devices, focus, details, graph) {
         const device = node.members[0];
         const paired = panel && node === start;
         let html = '<TABLE BORDER="1" COLOR="#99aeba" CELLBORDER="0" CELLSPACING="0" CELLPADDING="6">' +
-            '<TR><TD COLSPAN="' + (paired ? 2 : 1) + '" BGCOLOR="#e6eff3"><B>' + escape(device.name) + '</B></TD></TR>';
+            '<TR><TD COLSPAN="' + (paired ? 2 : 1) + '" BGCOLOR="#e6eff3"' + href(planURL(device.planUrl)) +
+            '><B>' + escape(device.name) + '</B></TD></TR>';
         if (paired) html += panelRows(data.ports, local, details);
         for (const [socket, keys] of node.sockets) {
             html += '<TR>' + socketCell(socket, keys.map(k => portTable(data.ports[k], k, details)).join("")) + '</TR>';
@@ -191,7 +194,7 @@ function neighborDiagram(data, devices, focus, details, graph) {
     return {graph, nodes, edges, count, records:start.records.size};
 }
 
-export function diagram(data, mode, focus, showPorts) {
+export function diagram(data, mode, focus, showPorts, planURL = url => url) {
     const summary = mode === "summary";
     const logical = mode === "paths";
     const devices = new Map(data.nodes.map(n => [n.id, n]));
@@ -199,13 +202,13 @@ export function diagram(data, mode, focus, showPorts) {
         directed: true,
         graphAttributes: {rankdir:"LR", bgcolor:"transparent", pad:0.32, margin:0, nodesep:0.32,
             ranksep:0.8, labelloc:"t", labeljust:"l", fontname:"Arial", fontsize:16, fontcolor:"#263c4a",
-            label:trailLabel(focus ? deviceTrail(devices.get(focus)) : data.trail), newrank:true},
+            label:trailLabel(focus ? deviceTrail(devices.get(focus)) : data.trail, planURL), newrank:true},
         nodeAttributes: {shape:"box", style:"rounded,filled", color:"#c1cfd6", fillcolor:"#ffffff",
             fontname:"Arial", fontcolor:"#182f3f", fontsize:12, margin:0.07},
         edgeAttributes: {dir:"none", color:"#657e91", fontcolor:"#354f60", fontsize:9, fontname:"Arial"},
         nodes:[], subgraphs:[], edges:[]
     };
-    if (focus && mode === "devices") return neighborDiagram(data, devices, focus, showPorts, graph);
+    if (focus && mode === "devices") return neighborDiagram(data, devices, focus, showPorts, graph, planURL);
     const deviceOf = key => data.ports[key].device;
     let records = logical ? data.paths : data.cables;
     if (focus) records = records.filter(r => [...r.a, ...r.b].some(key => deviceOf(key) === focus));
@@ -239,10 +242,12 @@ export function diagram(data, mode, focus, showPorts) {
         if (summary && keys.size === 1) continue;
         const describe = keys => keys.map(k => {
             const port = data.ports[k];
-            return escape(devices.get(port.device).name + " · " + portText(port)) + traceMark(port, k);
-        }).join('<BR/>');
+            const device = devices.get(port.device);
+            return '<TR><TD' + href(planURL(device.planUrl)) + '>' + escape(device.name) + '</TD>' +
+                '<TD> · </TD><TD' + href(port.url) + '>' + escape(portText(port)) + '</TD><TD>' + traceMark(port, k) + '</TD></TR>';
+        }).join("");
         if (ends.every(side => side.length === 1)) {
-            connect(ends[0][0], ends[1][0], r, showPorts ? describe(r.a) + "<BR/>↔<BR/>" + describe(r.b) : "");
+            connect(ends[0][0], ends[1][0], r, showPorts ? describe(r.a) + '<TR><TD COLSPAN="4">↔</TD></TR>' + describe(r.b) : "");
         } else {
             // A breakout cable is one shared object. A junction preserves its
             // terminations without guessing pin-to-pin device relationships.
@@ -260,7 +265,8 @@ export function diagram(data, mode, focus, showPorts) {
         const title = cable ? cable.name : group ? group.label : members[0].name;
         const sub = cable ? "Mehrfachabschluss" : group ? members.length + " Geräte" : members[0].role || "Gerät";
         const stripe = (group || cable) ? "#167e78" : color(members[0].color, "#46829a");
-        const entry = {name:key, attributes:{id:"ve-node-" + key, label:card(title, sub, stripe, group?.url)}};
+        const url = cable ? cable.url : group ? (group.url && planURL(group.url)) : planURL(members[0].planUrl);
+        const entry = {name:key, attributes:{id:"ve-node-" + key, label:card(title, sub, stripe, url)}};
         if (summary || cable) {
             graph.nodes.push(entry);
         } else {
@@ -268,7 +274,7 @@ export function diagram(data, mode, focus, showPorts) {
             if (!clusters.has(id)) {
                 const g = data.groups[id];
                 const trail = id === "l0" ? [...g.trail, [g.label, null]] : g.trail;
-                clusters.set(id, {name:"cluster_" + id, graphAttributes:{id:"ve-cluster-" + id, label:trailLabel(trail),
+                clusters.set(id, {name:"cluster_" + id, graphAttributes:{id:"ve-cluster-" + id, label:trailLabel(trail, planURL),
                     style:"rounded,filled", color:"#d6e1e6", fillcolor:"#eef3f6", fontsize:11, margin:15}, nodes:[]});
             }
             clusters.get(id).nodes.push(entry);
@@ -277,8 +283,10 @@ export function diagram(data, mode, focus, showPorts) {
     const edgeItems = [...edges.values()];
     for (const [i, edge] of edgeItems.entries()) {
         const n = edge.records.length;
-        const cableName = !logical && showPorts ? '<B>' + escape(edge.records[0].name) + '</B><BR/>' : "";
-        const label = n > 1 ? (logical ? n + " Pfade" : n + " Kabel") : edge.label ? {html:cableName + edge.label} : "";
+        const cable = edge.records[0];
+        const cableName = !logical && showPorts ? '<TR><TD COLSPAN="4"' + href(cable.url) + '><B>' + escape(cable.name) + '</B></TD></TR>' : "";
+        const label = n > 1 ? (logical ? n + " Pfade" : n + " Kabel") : edge.label ?
+            {html:'<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="1">' + cableName + edge.label + '</TABLE>'} : "";
         const lineColor = n === 1 ? color(edge.records[0].color, "#647e90") : "#657e91";
         graph.edges.push({tail:edge.tail, head:edge.head, attributes:{id:"ve-edge-" + i,
             label, color:lineColor, penwidth:n > 1 ? 2 : 1.3}});

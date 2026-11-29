@@ -44,7 +44,7 @@ export function planSVG(source, ports) {
     return svg;
 }
 
-export function camera(svg, select, open) {
+export function camera(svg, select) {
     const bounds = svg.getAttribute("viewBox").split(/\s+/).map(Number);
     let view = [...bounds];
     const apply = () => svg.setAttribute("viewBox", view.join(" "));
@@ -64,12 +64,6 @@ export function camera(svg, select, open) {
     }, {passive:false});
     const target = element => element.closest(".node,.edge,.cluster[data-plan]");
     let start;
-    let lastSelected;
-    svg.addEventListener("dblclick", e => {
-        if (e.target.closest("a[href]")) return;
-        const item = target(e.target);
-        if (item && item === lastSelected) open(item);
-    });
     svg.addEventListener("pointerdown", e => {
         if (e.button !== 0 || !e.isPrimary || e.target.closest("a[href]")) return;
         start = {x:e.clientX, y:e.clientY, element:target(e.target), view:[...view],
@@ -86,16 +80,10 @@ export function camera(svg, select, open) {
         }
     });
     svg.addEventListener("pointerup", () => {
-        lastSelected = start && !start.moved ? start.element : null;
-        if (lastSelected) select(lastSelected);
+        if (start?.element && !start.moved) select(start.element);
         start = null;
     });
     svg.addEventListener("pointercancel", () => { start = null; });
-    svg.addEventListener("keydown", e => {
-        if (e.target.closest("a[href]")) return;
-        const element = target(e.target);
-        if (element && ["Enter"," "].includes(e.key)) { e.preventDefault(); if (e.key === "Enter") open(element); else select(element); }
-    });
     return {zoom, fit() { view = [...bounds]; apply(); }, bounds};
 }
 

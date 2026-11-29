@@ -8,7 +8,7 @@ class VisualExplorerConfig(PluginConfig):
     description = "Interaktive Netzpläne für Sites, Locations, Racks und Geräte."
     homepage_url = "https://github.com/MaGre121/netbox-visual-explorer-light"
     license_type = "Apache-2.0"
-    version = "0.3.6b"
+    version = "0.3.6b1"
     base_url = "visual-explorer"
     min_version = "4.5.0"
 

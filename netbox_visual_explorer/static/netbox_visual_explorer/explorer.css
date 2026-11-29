@@ -44,7 +44,8 @@
 .ve-cable-name { grid-column:1 / -1; font-size:.75rem; }
 .ve-tools > label[hidden] { display:none; }
 
-#ve-canvas a[href] text { fill:#11696b; text-decoration:underline; cursor:pointer; }
+.ve-plan-preview [data-plan], .ve-workspace svg a[href] { cursor:pointer; }
+.ve-inspector a:not(.btn,.mdi), #ve-device-data a { text-decoration:underline; }
 .ve-object-path { margin-bottom:.65rem; line-height:1.6; }
 
 #ve-canvas a.ve-trace-mark { cursor:pointer; }

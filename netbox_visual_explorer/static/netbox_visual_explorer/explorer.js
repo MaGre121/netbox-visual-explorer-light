@@ -55,12 +55,20 @@ async function start() {
         for (const key of keys) {
             const port = data.ports[key];
             const device = devices.get(port.device);
-            const name = port.device === selectedId ? add(cell, "span", port.name) :
-                link(cell, device.name + "/" + port.name, device.url);
+            const name = add(cell, "span", "");
+            if (port.device !== selectedId) {
+                link(name, device.name, scopedURL(device.planUrl));
+                name.append("/");
+            }
+            link(name, port.name, port.url);
             if (port.traceable) {
-                const icon = add(name, "i", "", "mdi mdi-transit-connection-variant ms-1");
-                icon.setAttribute("aria-label", "Vollständiger Kabeltrace");
-                icon.title = "Vollständiger Kabeltrace";
+                const trace = link(name, "", port.traceUrl);
+                trace.className = "mdi mdi-transit-connection-variant ms-1";
+                trace.setAttribute("aria-label", "Kabeltrace für " + port.name + " öffnen");
+                trace.title = "Vollständiger Kabeltrace";
+                trace.target = "_blank";
+                trace.rel = "noopener";
+                trace.onclick = openTrace;
             }
             name.title = port.kind + " · " + portText(port);
         }
@@ -80,7 +88,10 @@ async function start() {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
         if (event.detail > 1) return;
-        window.open(event.currentTarget.getAttribute("href"), "_blank", "popup,noopener,width=1080,height=780,resizable=yes,scrollbars=yes");
+        showTrace(event.currentTarget.getAttribute("href"));
+    }
+    function showTrace(url) {
+        window.open(url, "_blank", "popup,noopener,width=1080,height=780,resizable=yes,scrollbars=yes");
     }
     function connections(parent, records, selectedId, showCable = false) {
         const items = connectionRows(records, data.ports, selectedId);
@@ -125,10 +136,8 @@ async function start() {
     }
     async function groupPreview(panel, group) {
         const target = scopedURL(group.url);
-        const anchor = link(panel, "", target);
-        anchor.className = "ve-plan-preview";
-        anchor.setAttribute("aria-label", "Blockschaltplan für " + group.label + " öffnen");
-        const message = add(anchor, "span", "Vorschau wird geladen …");
+        const container = add(panel, "div", "", "ve-plan-preview");
+        const message = add(container, "span", "Vorschau wird geladen …");
         link(panel, "Blockschaltplan öffnen", target);
         const url = new URL(target);
         url.searchParams.set("preview", "1");
@@ -143,7 +152,7 @@ async function start() {
                 message.textContent = "Keine sichtbaren Geräte.";
                 return;
             }
-            const preview = diagram(child, child.hasChildren ? "summary" : "devices", 0, ports.checked);
+            const preview = diagram(child, child.hasChildren ? "summary" : "devices", 0, ports.checked, scopedURL);
             const layout = new Worker(assets.worker, {type:"module"});
             previewWorker = layout;
             layout.onerror = () => { message.textContent = "Vorschau nicht verfügbar."; layout.terminate(); };
@@ -151,10 +160,10 @@ async function start() {
                 layout.terminate();
                 if (request.signal.aborted) return;
                 if (result.error) { message.textContent = "Vorschau nicht verfügbar."; return; }
-                const image = planSVG(result.svg);
-                for (const item of image.querySelectorAll("a")) item.replaceWith(...item.childNodes);
+                const image = interactiveSVG(result.svg, child, preview);
+                image.setAttribute("aria-label", "Vorschau für " + group.label);
                 for (const item of image.querySelectorAll("[id]")) item.removeAttribute("id");
-                anchor.replaceChildren(image);
+                container.replaceChildren(image);
             };
             layout.postMessage(preview.graph);
         } catch {
@@ -174,14 +183,61 @@ async function start() {
         if (element.classList.contains("cluster")) return data.groups[element.id.slice("ve-cluster-".length)];
         return data.groups[element.id.slice("ve-node-".length)];
     }
-    function open(element) {
-        const group = groupFor(element);
-        if (group?.url) return location.assign(scopedURL(group.url));
-        const node = scene.nodes.get(element.id.slice("ve-node-".length));
-        if (node?.members.length === 1 && !group) {
-            return location.assign(scopedURL(node.members[0].planUrl));
+    function interactiveSVG(source, inventory, layout, onSelect) {
+        const image = planSVG(source, inventory.ports);
+        for (const anchor of image.querySelectorAll("a")) {
+            const path = anchor.href.baseVal;
+            if (!path) continue; // Graphviz also uses anchors for tooltips.
+            const url = new URL(path, location.href).href;
+            anchor.setAttribute("href", url);
+            anchor.setAttributeNS("http://www.w3.org/1999/xlink", "xlink:href", url);
+            if (anchor.classList.contains("ve-trace-mark")) anchor.addEventListener("click", openTrace);
+            for (const text of anchor.querySelectorAll("text")) {
+                text.setAttribute("fill", "#11696b");
+                text.setAttribute("text-decoration", "underline");
+            }
         }
-        select(element);
+        for (const item of image.querySelectorAll(".node,.cluster,.edge")) {
+            let url;
+            if (item.classList.contains("cluster")) {
+                const group = inventory.groups[item.id.slice("ve-cluster-".length)];
+                if (group?.url) url = scopedURL(group.url);
+            } else if (item.classList.contains("node")) {
+                // The first link in every object card is its title.
+                url = item.querySelector("a[href]")?.getAttribute("href");
+            } else {
+                const edge = layout.edges[Number(item.id.slice("ve-edge-".length))];
+                if (edge.records.length === 1) {
+                    const record = edge.records[0];
+                    url = record.url;
+                    if (record.pathId) {
+                        const trace = new URL(inventory.ports[record.a[0]].traceUrl, location.href);
+                        trace.searchParams.set("cablepath_id", record.pathId);
+                        url = trace.href;
+                        item.dataset.trace = "";
+                    }
+                }
+            }
+            if (url) item.dataset.plan = url;
+            if (url || (onSelect && !item.classList.contains("cluster"))) {
+                item.setAttribute("tabindex", "0");
+                item.setAttribute("role", url ? "link" : "button");
+                item.setAttribute("aria-label", item.textContent.trim() || "Verbindung");
+            }
+        }
+        function activate(event) {
+            if (event.target.closest("a[href]")) return;
+            const item = event.target.closest(".node,.edge,.cluster[data-plan]");
+            if (!item) return;
+            if (event.type === "keydown" && event.key !== "Enter" && event.key !== " ") return;
+            event.preventDefault();
+            if (event.key !== " " && item.hasAttribute("data-trace")) showTrace(item.dataset.plan);
+            else if (event.key !== " " && item.dataset.plan) location.assign(item.dataset.plan);
+            else onSelect?.(item);
+        }
+        image.addEventListener("dblclick", activate);
+        image.addEventListener("keydown", activate);
+        return image;
     }
     let detailsRequest;
     let selectedDevice;
@@ -208,7 +264,10 @@ async function start() {
                 add(cell, "dt", label);
                 return add(cell, "dd", value || "—");
             }
-            link(field("Name", " "), info.name, device.url);
+            const name = field("Name", " ");
+            link(name, info.name, scopedURL(device.planUrl));
+            name.append(" · ");
+            link(name, "NetBox-Geräteansicht", device.url);
             field("Hersteller", info.manufacturer);
             field("Modell", info.model);
             field("Rolle", device.role);
@@ -238,14 +297,25 @@ async function start() {
         const group = groupFor(element);
         showDevice(node && !node.cable && !group ? node.members[0] : null);
         if (element.classList.contains("cluster")) {
-            el("heading").textContent = group.label;
+            el("heading").replaceChildren();
+            link(el("heading"), group.label, scopedURL(group.url));
             groupPreview(panel, group);
             return;
         }
         if (!node) {
             const edge = scene.edges[Number(element.id.replace("ve-edge-", ""))];
             for (const key of [edge.tail, edge.head]) svg.querySelector("#ve-node-" + key)?.classList.add("ve-related");
-            el("heading").textContent = edge.records.length === 1 ? "Verbindung" : "Verbindungsbündel";
+            el("heading").replaceChildren();
+            if (element.hasAttribute("data-trace")) {
+                const trace = link(el("heading"), "Endgerätepfad", element.dataset.plan);
+                trace.target = "_blank";
+                trace.rel = "noopener";
+                trace.onclick = openTrace;
+            } else if (element.dataset.plan) {
+                link(el("heading"), edge.records[0].name, element.dataset.plan);
+            } else {
+                el("heading").textContent = "Verbindungsbündel";
+            }
             connections(panel, edge.records, mode.value === "devices" ? Number(focus.value) : undefined, true);
             return;
         }
@@ -257,9 +327,12 @@ async function start() {
             });
         }
         if (node.cable) {
-            el("heading").textContent = node.cable.name;
+            el("heading").replaceChildren();
+            link(el("heading"), node.cable.name, node.cable.url);
         } else if (group && mode.value === "summary") {
-            el("heading").textContent = group.label;
+            el("heading").replaceChildren();
+            if (group.url) link(el("heading"), group.label, scopedURL(group.url));
+            else el("heading").textContent = group.label;
             add(panel, "p", node.members.length + " Geräte · " + node.records.size + " Kabel");
             if (group.url) groupPreview(panel, group);
             if (node.records.size) {
@@ -271,7 +344,7 @@ async function start() {
         } else {
             const n = node.members[0];
             el("heading").replaceChildren();
-            link(el("heading"), n.name, n.url);
+            link(el("heading"), n.name, scopedURL(n.planUrl));
             const trail = add(panel, "nav", "", "ve-object-path");
             trail.setAttribute("aria-label", "Standortpfad");
             for (const [name, url] of deviceTrail(n)) {
@@ -298,7 +371,7 @@ async function start() {
             el("message").textContent = "Das Gerät ist durch die aktuellen Filter ausgeblendet.";
             return;
         }
-        scene = diagram(data, mode.value, Number(focus.value), ports.checked);
+        scene = diagram(data, mode.value, Number(focus.value), ports.checked, scopedURL);
         updateURL();
         el("count").textContent = scene.count + " Geräte · " + scene.records +
             (mode.value === "paths" ? " vollständige Endgerätepfade" : " interne Netzwerkkabel") +
@@ -317,38 +390,19 @@ async function start() {
                 el("message").textContent = "Layout fehlgeschlagen. Bitte die Auswahl eingrenzen.";
                 return;
             }
-            svg = planSVG(result.svg, data.ports);
-            for (const anchor of svg.querySelectorAll("a")) {
-                if (anchor.classList.contains("ve-trace-mark")) {
-                    anchor.addEventListener("click", openTrace);
-                    continue;
-                }
-                const path = anchor.href.baseVal;
-                if (!path) continue;
-                const url = scopedURL(path);
-                anchor.setAttribute("href", url);
-                anchor.setAttributeNS("http://www.w3.org/1999/xlink", "xlink:href", url);
-            }
+            svg = interactiveSVG(result.svg, data, scene, select);
             el("canvas").replaceChildren(svg);
             svg.setAttribute("aria-label", data.title + " – " + mode.selectedOptions[0].text);
-            for (const cluster of svg.querySelectorAll(".cluster")) {
-                if (groupFor(cluster)?.url) cluster.dataset.plan = "";
-            }
-            for (const item of svg.querySelectorAll(".node,.edge,.cluster[data-plan]")) {
-                item.setAttribute("tabindex", "0");
-                item.setAttribute("role", "button");
-                item.setAttribute("aria-label", item.textContent.trim() || "Verbindung");
-                if (item.classList.contains("edge")) {
-                    const line = item.querySelector("path");
-                    if (line) {
-                        const hit = line.cloneNode(false);
-                        hit.setAttribute("stroke", "transparent");
-                        hit.setAttribute("stroke-width", "12");
-                        item.prepend(hit);
-                    }
+            for (const edge of svg.querySelectorAll(".edge")) {
+                const line = edge.querySelector("path");
+                if (line) {
+                    const hit = line.cloneNode(false);
+                    hit.setAttribute("stroke", "transparent");
+                    hit.setAttribute("stroke-width", "12");
+                    edge.prepend(hit);
                 }
             }
-            viewport = camera(svg, select, open);
+            viewport = camera(svg, select);
             const canvas = el("canvas");
             if (ports.checked || (mode.value === "devices" && focus.value)) {
                 const [, , width, height] = viewport.bounds;

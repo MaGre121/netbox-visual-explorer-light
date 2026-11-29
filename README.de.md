@@ -4,11 +4,11 @@
 
 Mit dem Visual Explorer lässt sich die in NetBox dokumentierte Verkabelung direkt an einer Site, einer Location, einem Rack oder einem Gerät erkunden. Die Gruppierung nach Location und Rack und die Anordnung nach Rollen-Level stammen aus dem ursprünglichen Draw.io-Blockschaltplan. Der Reiter **Blockschaltplan** zeigt Geräte und ihre Verbindungen einschließlich der Front- und Rear-Ports an Patchfeldern. Du kannst einem Kabel bis zum Anschluss folgen, einen vollständigen Pfad verfolgen und den aktuellen Plan als SVG exportieren.
 
-**Autor** Matthias Grebe · **Plugin-Version** `0.3.6b` · **Voraussetzungen** NetBox ab 4.5.0 und Python ab 3.12.
+**Autor** Matthias Grebe · **Plugin-Version** `0.3.6b1` · **Voraussetzungen** NetBox ab 4.5.0 und Python ab 3.12.
 
 ## Einen Plan erkunden
 
-Öffne **Blockschaltplan** auf der NetBox-Detailseite. Ein Doppelklick auf eine Location oder ein Rack führt eine Ebene tiefer. Ein Doppelklick auf ein Gerät öffnet in jeder Darstellung dessen eigenen Plan, mit seinen direkten Kabelnachbarn. Gegenstellen an Rearports stehen links, Gegenstellen an Frontports und Interfaces rechts. Am ausgewählten Patchfeld stehen die laut NetBox zugeordneten Rear- und Frontports in derselben Zeile. Über den Standortpfad gelangst du wieder nach oben. Klicke dazu auf die gewünschte Site, Location oder das Rack. Vorhandene Explorer-Lesezeichen mit Site-, Location- oder Rack-Auswahl führen ebenfalls zum entsprechenden Reiter. Ohne Auswahl öffnet sich die Site-Liste.
+Öffne **Blockschaltplan** auf der NetBox-Detailseite. In allen Darstellungen und in der grafischen Vorschau öffnet ein Klick auf den verlinkten Namen oder ein Doppelklick auf die Objektfläche denselben Blockschaltplan. Bei Geräten zeigt er die direkten Kabelnachbarn. Ein einfacher Klick auf die freie Objektfläche im Hauptplan zeigt die Details. Gegenstellen an Rearports stehen links, Gegenstellen an Frontports und Interfaces rechts. Am ausgewählten Patchfeld stehen die laut NetBox zugeordneten Rear- und Frontports in derselben Zeile. Über den Standortpfad gelangst du wieder nach oben. Klicke dazu auf die gewünschte Site, Location oder das Rack. Vorhandene Explorer-Lesezeichen mit Site-, Location- oder Rack-Auswahl führen ebenfalls zum entsprechenden Reiter. Ohne Auswahl öffnet sich die Site-Liste.
 
 | Darstellung | Inhalt |
 | --- | --- |
@@ -19,7 +19,7 @@ Mit dem Visual Explorer lässt sich die in NetBox dokumentierte Verkabelung dire
 - **Portdetails im Plan** schaltet zwischen Kabelbündeln und Einzelkabeln mit Portnamen, dokumentierten VLANs und IP-Adressen um. In der Endgeräteansicht erscheint bei eingeschalteten Portdetails jeder vollständige Pfad einzeln. Ein Klick auf ein Bündel schlüsselt seine Verbindungen auf.
 - **Trace** öffnet die NetBox-Pfadverfolgung als Popup. Klicke einfach oder doppelt auf das Trace-Symbol am Port im Plan oder nutze die Schaltfläche in der Verbindungszeile. Bei einem Pfad mit mehreren Kabeln findest du unter **Traces** eine Aktion je Kabel.
 - **Gerätefokus** begrenzt den Plan auf ein Gerät und seine Nachbarn. Mit **Alle Geräte** kehrst du zur Übersicht zurück. Unter **Rollen ausschließen** lassen sich Geräterollen ausblenden. Ein Pfad zwischen sichtbaren Endgeräten kann weiterhin durch ein ausgeblendetes Patchfeld führen. Bei mehreren ausgewählten Geräte-Tags genügt ein Treffer. Die Filter bleiben beim Ebenenwechsel erhalten.
-- Ein Klick auf ein Gerät zeigt unter dem Plan Hersteller, Modell, Rolle, Status und IP-Adressen. Primär- und Managementadressen (OOB) sind gekennzeichnet. Auch Adressen unverkabelter Interfaces sowie Serien- und Inventarnummer werden angezeigt, sofern sie dokumentiert sind. Der Gerätename in der Detailüberschrift öffnet die NetBox-Geräteansicht.
+- Ein Klick auf ein Gerät zeigt unter dem Plan Hersteller, Modell, Rolle, Status und IP-Adressen. Primär- und Managementadressen (OOB) sind gekennzeichnet. Auch Adressen unverkabelter Interfaces sowie Serien- und Inventarnummer werden angezeigt, sofern sie dokumentiert sind. Der Gerätename öffnet auch in den Details den Geräteplan. Über **NetBox-Geräteansicht** gelangst du zum Gerätedatensatz.
 - Ziehen verschiebt den Plan. In hohen Portdarstellungen scrollt das Mausrad durch die Anschlüsse, in den übrigen Ansichten zoomt es. **Einpassen** zeigt den gesamten Plan. Mit der Tastatur wählt die Leertaste ein Element aus und die Eingabetaste öffnet es. **SVG exportieren** lädt den vollständigen Plan samt Beschriftungen und Trace-Links herunter. Ansicht, Filter und Gerätefokus sind über die URL teilbar.
 
 ## Installation mit netbox-docker
@@ -57,11 +57,11 @@ Lade das Wheel für deine Version von [GitHub Releases](https://github.com/MaGre
 python -m pip wheel --no-deps --wheel-dir dist .
 ```
 
-Kopiere `dist/netbox_visual_explorer-0.3.6b0-py3-none-any.whl` in den Ordner `plugins/` deines netbox-docker-Build-Kontexts. Python normalisiert die Version `0.3.6b` im Wheel-Dateinamen zu `0.3.6b0`. Ergänze in **`Dockerfile-Plugins`** vor `collectstatic`:
+Kopiere `dist/netbox_visual_explorer-0.3.6b1-py3-none-any.whl` in den Ordner `plugins/` deines netbox-docker-Build-Kontexts. Ergänze in **`Dockerfile-Plugins`** vor `collectstatic`:
 
 ```dockerfile
-COPY plugins/netbox_visual_explorer-0.3.6b0-py3-none-any.whl /tmp/
-RUN /usr/local/bin/uv pip install --python /opt/netbox/venv/bin/python --no-deps /tmp/netbox_visual_explorer-0.3.6b0-py3-none-any.whl
+COPY plugins/netbox_visual_explorer-0.3.6b1-py3-none-any.whl /tmp/
+RUN /usr/local/bin/uv pip install --python /opt/netbox/venv/bin/python --no-deps /tmp/netbox_visual_explorer-0.3.6b1-py3-none-any.whl
 ```
 
 ### Plugin aktivieren und Image neu bauen
@@ -91,7 +91,7 @@ docker compose up -d netbox netbox-worker
 
 ## Installation im NetBox-venv
 
-Aktiviere die virtuelle Umgebung von NetBox und installiere das Wheel mit `python -m pip install /pfad/zum/netbox_visual_explorer-0.3.6b0-py3-none-any.whl`. Ergänze `"netbox_visual_explorer"` in `PLUGINS`, führe im Verzeichnis der `manage.py` den Befehl `python manage.py collectstatic --no-input` aus und starte die NetBox-Dienste neu. Das Plugin hat keine eigenen Datenbanktabellen. In einer NetBox-Testumgebung lassen sich die Integrationstests mit `python manage.py test netbox_visual_explorer` ausführen.
+Aktiviere die virtuelle Umgebung von NetBox und installiere das Wheel mit `python -m pip install /pfad/zum/netbox_visual_explorer-0.3.6b1-py3-none-any.whl`. Ergänze `"netbox_visual_explorer"` in `PLUGINS`, führe im Verzeichnis der `manage.py` den Befehl `python manage.py collectstatic --no-input` aus und starte die NetBox-Dienste neu. Das Plugin hat keine eigenen Datenbanktabellen. In einer NetBox-Testumgebung lassen sich die Integrationstests mit `python manage.py test netbox_visual_explorer` ausführen.
 
 ## Datenumfang, Rechte und Lizenzen
 

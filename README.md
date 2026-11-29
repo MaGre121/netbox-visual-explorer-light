@@ -4,11 +4,11 @@
 
 Explore the cabling documented in NetBox directly from a site, location, rack or device. Location and rack groups and the role-based layout follow the original Draw.io block diagram. The **Blockschaltplan** tab shows how devices connect, including front and rear ports on patch panels. You can follow a cable to its termination, trace an end-to-end path and export the current diagram as SVG. The plugin interface is in German.
 
-**Author** Matthias Grebe · **Plugin version** `0.3.6b` · **Requires** NetBox 4.5.0 or later and Python 3.12 or later.
+**Author** Matthias Grebe · **Plugin version** `0.3.6b1` · **Requires** NetBox 4.5.0 or later and Python 3.12 or later.
 
 ## Explore a plan
 
-Open **Blockschaltplan** on a NetBox object. Double-click a location or rack to go one level deeper. Double-click a device in any view to open its own plan, with its direct cable neighbors. Rear-port neighbors appear on the left, front-port and interface neighbors on the right. Each documented rear-to-front mapping shares a row on the selected patch panel. To go back up, click a site, location or rack in the location path. Existing explorer bookmarks with a site, location or rack still open the corresponding tab. A bookmark without a selection opens the site list.
+Open **Blockschaltplan** on a NetBox object. In every view, including the graphical preview, click a linked name or double-click the object to open the same plan. A device plan shows its direct cable neighbors. Click the body of an object in the main diagram once to inspect its details. Rear-port neighbors appear on the left, front-port and interface neighbors on the right. Each documented rear-to-front mapping shares a row on the selected patch panel. To go back up, click a site, location or rack in the location path. Existing explorer bookmarks with a site, location or rack still open the corresponding tab. A bookmark without a selection opens the site list.
 
 | View | What it shows |
 | --- | --- |
@@ -19,7 +19,7 @@ Open **Blockschaltplan** on a NetBox object. Double-click a location or rack to 
 - **Portdetails im Plan** toggles between bundled links and individual cables with port names, documented VLANs and IP addresses. In the endpoint view, enabling it draws each complete path separately. Select a bundle to inspect its individual connections.
 - **Trace** opens NetBox’s native cable trace in a popup. Click or double-click the trace icon next to a port in the diagram, or use the button in a connection row. For a path with several cables, **Traces** lists the action for each cable.
 - **Gerätefokus** limits the plan to one device and its neighbors. Choose **Alle Geräte** to return to the overview. **Rollen ausschließen** hides selected device roles. A path between visible endpoints can still cross a hidden patch panel. Device tags match any selected tag. Filters carry over when navigating between levels.
-- Select a device to see its manufacturer, model, role, status and IP addresses below the diagram. Primary and out-of-band addresses are marked. Addresses on uncabled interfaces, the serial number and the asset tag are shown when documented. The device name in the details heading opens its NetBox record.
+- Select a device to see its manufacturer, model, role, status and IP addresses below the diagram. Primary and out-of-band addresses are marked. Addresses on uncabled interfaces, the serial number and the asset tag are shown when documented. Device names in the details pane also open the device plan. Choose **NetBox-Geräteansicht** to open the NetBox device record.
 - Drag to pan. The mouse wheel scrolls tall port diagrams and zooms the other plans. **Einpassen** fits the whole diagram. With the keyboard, Space selects an item and Enter opens it. **SVG exportieren** downloads the full diagram with labels and trace links. The page URL preserves the view, filters and device focus.
 
 ## Install with netbox-docker
@@ -57,11 +57,11 @@ Download the wheel for your version from [GitHub Releases](https://github.com/Ma
 python -m pip wheel --no-deps --wheel-dir dist .
 ```
 
-Copy `dist/netbox_visual_explorer-0.3.6b0-py3-none-any.whl` into the `plugins/` directory of your netbox-docker build context. Python normalizes the version `0.3.6b` to `0.3.6b0` in the wheel filename. Add these lines to **`Dockerfile-Plugins`** before `collectstatic`:
+Copy `dist/netbox_visual_explorer-0.3.6b1-py3-none-any.whl` into the `plugins/` directory of your netbox-docker build context. Add these lines to **`Dockerfile-Plugins`** before `collectstatic`:
 
 ```dockerfile
-COPY plugins/netbox_visual_explorer-0.3.6b0-py3-none-any.whl /tmp/
-RUN /usr/local/bin/uv pip install --python /opt/netbox/venv/bin/python --no-deps /tmp/netbox_visual_explorer-0.3.6b0-py3-none-any.whl
+COPY plugins/netbox_visual_explorer-0.3.6b1-py3-none-any.whl /tmp/
+RUN /usr/local/bin/uv pip install --python /opt/netbox/venv/bin/python --no-deps /tmp/netbox_visual_explorer-0.3.6b1-py3-none-any.whl
 ```
 
 ### Activate the plugin and rebuild
@@ -91,7 +91,7 @@ Open a site or device in NetBox and select **Blockschaltplan** to verify the ins
 
 ## Install in a NetBox virtual environment
 
-Activate the NetBox virtual environment and install the wheel with `python -m pip install /path/to/netbox_visual_explorer-0.3.6b0-py3-none-any.whl`. Add `"netbox_visual_explorer"` to `PLUGINS`, run `python manage.py collectstatic --no-input` from the directory containing `manage.py`, and restart the NetBox services. The plugin has no database tables of its own. To run its integration tests in a NetBox test environment, use `python manage.py test netbox_visual_explorer`.
+Activate the NetBox virtual environment and install the wheel with `python -m pip install /path/to/netbox_visual_explorer-0.3.6b1-py3-none-any.whl`. Add `"netbox_visual_explorer"` to `PLUGINS`, run `python manage.py collectstatic --no-input` from the directory containing `manage.py`, and restart the NetBox services. The plugin has no database tables of its own. To run its integration tests in a NetBox test environment, use `python manage.py test netbox_visual_explorer`.
 
 ## Data, permissions and licenses
 
